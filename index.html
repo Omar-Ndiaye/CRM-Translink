@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#103c3b">
+  <title>Translink CRM — Prospection</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">TL</div>
+        <div>
+          <strong>Translink</strong>
+          <span>CRM Logistique</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Navigation principale">
+        <button class="nav-item active" data-page="dashboard">
+          <span class="nav-icon">⌂</span><span>Tableau de bord</span>
+        </button>
+        <button class="nav-item" data-page="contacts">
+          <span class="nav-icon">◎</span><span>Prospects</span>
+          <span class="nav-count" id="contactCount">0</span>
+        </button>
+        <button class="nav-item" data-page="pipeline">
+          <span class="nav-icon">↗</span><span>Opportunités</span>
+        </button>
+        <button class="nav-item" data-page="activities">
+          <span class="nav-icon">◷</span><span>Activités</span>
+        </button>
+        <button class="nav-item" data-page="tasks">
+          <span class="nav-icon">✓</span><span>Tâches</span>
+          <span class="nav-count warning" id="taskCount">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <button class="nav-item" data-page="settings">
+          <span class="nav-icon">⚙</span><span>Paramètres</span>
+        </button>
+        <div class="storage-note">
+          <span class="storage-dot"></span>
+          <div><strong>Stockage local</strong><small>Données sur cet appareil</small></div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="menuButton" aria-label="Ouvrir le menu">☰</button>
+        <div class="page-heading">
+          <h1 id="pageTitle">Tableau de bord</h1>
+          <p id="pageSubtitle">Vue d’ensemble de votre prospection</p>
+        </div>
+        <div class="topbar-actions">
+          <label class="search-box">
+            <span>⌕</span>
+            <input id="globalSearch" type="search" placeholder="Rechercher un prospect…">
+          </label>
+          <button class="primary-button" id="quickAddButton">＋ Nouveau prospect</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="page active" id="page-dashboard">
+          <div class="date-banner">
+            <div>
+              <span class="eyebrow">Bonjour</span>
+              <h2 id="todayGreeting">Votre journée de prospection</h2>
+              <p id="todayDate"></p>
+            </div>
+            <button class="secondary-button" id="addActivityButton">＋ Ajouter une activité</button>
+          </div>
+
+          <div class="stats-grid">
+            <article class="stat-card">
+              <div class="stat-icon teal">◎</div>
+              <div><span>Prospects actifs</span><strong id="statContacts">0</strong><small id="statContactsTrend">Votre portefeuille</small></div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-icon orange">↗</div>
+              <div><span>Opportunités</span><strong id="statOpportunities">0</strong><small id="statPipelineValue">0 FCFA estimés</small></div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-icon blue">◷</div>
+              <div><span>Activités ce mois</span><strong id="statActivities">0</strong><small id="statCalls">0 appels effectués</small></div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-icon red">✓</div>
+              <div><span>Tâches à faire</span><strong id="statTasks">0</strong><small id="statOverdue">0 en retard</small></div>
+            </article>
+          </div>
+
+          <div class="dashboard-grid">
+            <article class="panel">
+              <div class="panel-header">
+                <div><h3>Prospection récente</h3><p>Vos derniers échanges</p></div>
+                <button class="text-button" data-go="activities">Voir tout →</button>
+              </div>
+              <div id="recentActivities" class="activity-list"></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><h3>À relancer</h3><p>Tâches prioritaires</p></div>
+                <button class="text-button" data-go="tasks">Voir tout →</button>
+              </div>
+              <div id="upcomingTasks" class="task-list"></div>
+            </article>
+          </div>
+
+          <article class="panel pipeline-summary">
+            <div class="panel-header">
+              <div><h3>Votre pipeline</h3><p>Répartition des opportunités</p></div>
+              <button class="text-button" data-go="pipeline">Ouvrir le pipeline →</button>
+            </div>
+            <div class="pipeline-bars" id="pipelineBars"></div>
+          </article>
+        </section>
+
+        <section class="page" id="page-contacts">
+          <div class="section-toolbar">
+            <div>
+              <h2>Prospects</h2>
+              <p>Votre portefeuille de clients potentiels</p>
+            </div>
+            <button class="primary-button" id="addContactButton">＋ Nouveau prospect</button>
+          </div>
+          <div class="filter-bar">
+            <label class="search-box wide"><span>⌕</span><input id="contactSearch" type="search" placeholder="Nom, société, téléphone…"></label>
+            <select id="statusFilter" aria-label="Filtrer par statut">
+              <option value="">Tous les statuts</option>
+              <option value="Nouveau">Nouveau</option>
+              <option value="Contacté">Contacté</option>
+              <option value="Qualifié">Qualifié</option>
+              <option value="Proposition">Proposition</option>
+              <option value="Négociation">Négociation</option>
+              <option value="Gagné">Gagné</option>
+              <option value="Perdu">Perdu</option>
+            </select>
+            <select id="sourceFilter" aria-label="Filtrer par source">
+              <option value="">Toutes les sources</option>
+              <option value="Prospection directe">Prospection directe</option>
+              <option value="Référence">Référence</option>
+              <option value="LinkedIn">LinkedIn</option>
+              <option value="Salon / événement">Salon / événement</option>
+              <option value="Site web">Site web</option>
+              <option value="Autre">Autre</option>
+            </select>
+          </div>
+          <div class="table-panel">
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th>Prospect</th><th>Société</th><th>Contact</th><th>Statut</th><th>Dernière activité</th><th>Prochaine action</th><th></th></tr></thead>
+                <tbody id="contactTable"></tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="contactEmpty"><div class="empty-icon">◎</div><h3>Aucun prospect trouvé</h3><p>Ajoutez votre premier prospect ou changez les filtres.</p><button class="primary-button" id="emptyAddContact">＋ Ajouter un prospect</button></div>
+          </div>
+        </section>
+
+        <section class="page" id="page-pipeline">
+          <div class="section-toolbar">
+            <div><h2>Opportunités</h2><p>Suivez votre pipeline commercial</p></div>
+            <button class="primary-button" id="pipelineAddButton">＋ Nouvelle opportunité</button>
+          </div>
+          <div class="pipeline-board" id="pipelineBoard"></div>
+        </section>
+
+        <section class="page" id="page-activities">
+          <div class="section-toolbar">
+            <div><h2>Activités</h2><p>Historique des appels, e-mails et rencontres</p></div>
+            <button class="primary-button" id="addActivityPageButton">＋ Ajouter une activité</button>
+          </div>
+          <div class="filter-bar">
+            <label class="search-box wide"><span>⌕</span><input id="activitySearch" type="search" placeholder="Rechercher dans les activités…"></label>
+            <select id="activityTypeFilter">
+              <option value="">Tous les types</option>
+              <option value="Appel">Appels</option>
+              <option value="E-mail">E-mails</option>
+              <option value="Réunion">Réunions</option>
+              <option value="Note">Notes</option>
+            </select>
+          </div>
+          <div class="panel activity-page-list" id="activityPageList"></div>
+        </section>
+
+        <section class="page" id="page-tasks">
+          <div class="section-toolbar">
+            <div><h2>Tâches & relances</h2><p>Ne manquez aucune opportunité</p></div>
+            <button class="primary-button" id="addTaskButton">＋ Nouvelle tâche</button>
+          </div>
+          <div class="task-tabs">
+            <button class="task-tab active" data-task-filter="open">À faire <span id="openTaskCount">0</span></button>
+            <button class="task-tab" data-task-filter="overdue">En retard <span id="overdueTaskCount">0</span></button>
+            <button class="task-tab" data-task-filter="done">Terminées <span id="doneTaskCount">0</span></button>
+          </div>
+          <div class="panel task-page-list" id="taskPageList"></div>
+        </section>
+
+        <section class="page" id="page-settings">
+          <div class="section-toolbar">
+            <div><h2>Paramètres & sauvegarde</h2><p>Gérez vos données locales</p></div>
+          </div>
+          <div class="settings-grid">
+            <article class="panel settings-card">
+              <h3>Exportation des données</h3>
+              <p>Téléchargez une copie complète de vos prospects, activités et tâches au format JSON.</p>
+              <button class="secondary-button" id="exportButton">↓ Exporter mes données</button>
+            </article>
+            <article class="panel settings-card">
+              <h3>Restauration</h3>
+              <p>Importez une sauvegarde JSON précédemment exportée. Cela remplace les données actuelles.</p>
+              <input type="file" id="importFile" accept=".json,application/json" hidden>
+              <button class="secondary-button" id="importButton">↑ Importer une sauvegarde</button>
+            </article>
+            <article class="panel settings-card danger-card">
+              <h3>Réinitialisation</h3>
+              <p>Supprime définitivement tous les prospects, activités et tâches de cet appareil.</p>
+              <button class="danger-button" id="resetButton">Supprimer toutes les données</button>
+            </article>
+          </div>
+          <article class="panel storage-info">
+            <h3>À propos du stockage</h3>
+            <p>Les données sont enregistrées dans le stockage local de votre navigateur. Elles ne sont pas envoyées sur un serveur. Pensez à exporter une sauvegarde régulièrement. Les données peuvent être perdues si vous videz le stockage du navigateur ou utilisez une fenêtre privée.</p>
+          </article>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <div><span class="eyebrow" id="modalEyebrow">Nouveau</span><h2 id="modalTitle">Ajouter</h2></div>
+        <button class="icon-button" id="modalClose" aria-label="Fermer">×</button>
+      </div>
+      <form id="modalForm"></form>
+    </section>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="app.js"></script>
+</body>
+</html>
