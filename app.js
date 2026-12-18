@@ -61,6 +61,33 @@ function syncAuthButton() {
   button.title = currentUser?.email || "Se connecter";
 }
 
+function showApp() {
+  $("#authPage").hidden = true;
+  $("#appShell").hidden = false;
+  renderAll();
+}
+
+function showLoginPage(signUp = false) {
+  $("#authPage").hidden = false;
+  $("#appShell").hidden = true;
+  setAuthMode(signUp);
+}
+
+function setAuthMode(signUp) {
+  const signInTab = $("#signinTab");
+  const signUpTab = $("#signupTab");
+  signInTab.classList.toggle("active", !signUp);
+  signUpTab.classList.toggle("active", signUp);
+  signInTab.setAttribute("aria-selected", String(!signUp));
+  signUpTab.setAttribute("aria-selected", String(signUp));
+  $("#authTitle").textContent = signUp ? "Créez votre compte" : "Connexion à votre compte";
+  $("#authSubtitle").textContent = signUp ? "Votre espace CRM personnel vous attend." : "Accédez à votre CRM personnel.";
+  $("#authSubmit").textContent = signUp ? "Créer mon compte" : "Se connecter";
+  $("#authPassword").autocomplete = signUp ? "new-password" : "current-password";
+  $("#authError").hidden = true;
+  $("#authForm").dataset.mode = signUp ? "signup" : "signin";
+}
+
 async function loadCloudState() {
   if (!currentUser) {
     state = { contacts: [], activities: [], tasks: [] };
@@ -85,45 +112,48 @@ async function initializeCloud() {
   syncAuthButton();
   if (currentUser) {
     await loadCloudState();
+    showApp();
   } else {
     state = { contacts: [], activities: [], tasks: [] };
-    renderAll();
-    showAuthForm(true);
+    showLoginPage(false);
   }
 }
 
-function showAuthForm(signUp = true) {
-  openModal(signUp ? "Créer votre compte" : "Connexion", "CRM cloud", `
-    <div class="form-grid">
-      <div class="form-group full"><label for="authEmail">E-mail *</label><input id="authEmail" name="email" type="email" required autocomplete="email" placeholder="vous@exemple.com"></div>
-      <div class="form-group full"><label for="authPassword">Mot de passe *</label><input id="authPassword" name="password" type="password" required minlength="6" autocomplete="${signUp ? "new-password" : "current-password"}" placeholder="Au moins 6 caractères"></div>
-      <div class="form-actions full">
-        <button type="button" class="secondary-button" data-auth-toggle="${signUp ? "signin" : "signup"}">${signUp ? "J’ai déjà un compte" : "Créer un compte"}</button>
-        <button type="submit" class="primary-button">${signUp ? "Créer mon compte" : "Se connecter"}</button>
-      </div>
-    </div>`, async (formData) => {
-      const email = formData.get("email").trim();
-      const password = formData.get("password");
-      try {
-        const result = signUp
-          ? await crmSupabase.auth.signUp({ email, password })
-          : await crmSupabase.auth.signInWithPassword({ email, password });
-        if (result.error) throw result.error;
-        if (signUp && !result.data.session) {
-          closeModal();
-          showToast("Vérifiez votre e-mail pour confirmer votre compte");
-          return;
-        }
-        currentUser = result.data.user || result.data.session?.user || null;
-        syncAuthButton();
-        await loadCloudState();
-        closeModal();
-        showToast(signUp ? "Compte créé" : "Connexion réussie");
-      } catch (error) {
-        showToast(error.message || "Connexion impossible", true);
-        console.error(error);
-      }
-    });
+async function submitAuthentication(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const formData = new FormData(form);
+  const email = formData.get("email").trim();
+  const password = formData.get("password");
+  const signUp = form.dataset.mode === "signup";
+  const errorBox = $("#authError");
+  const submit = $("#authSubmit");
+  errorBox.hidden = true;
+  submit.disabled = true;
+  submit.textContent = signUp ? "Création…" : "Connexion…";
+  try {
+    const result = signUp
+      ? await crmSupabase.auth.signUp({ email, password })
+      : await crmSupabase.auth.signInWithPassword({ email, password });
+    if (result.error) throw result.error;
+    if (signUp && !result.data.session) {
+      errorBox.textContent = "Compte créé. Vérifiez votre e-mail pour confirmer votre adresse.";
+      errorBox.hidden = false;
+      return;
+    }
+    currentUser = result.data.user || result.data.session?.user || null;
+    syncAuthButton();
+    await loadCloudState();
+    showApp();
+    showToast(signUp ? "Compte créé" : "Connexion réussie");
+  } catch (error) {
+    errorBox.textContent = error.message || "Connexion impossible";
+    errorBox.hidden = false;
+    console.error(error);
+  } finally {
+    submit.disabled = false;
+    submit.textContent = signUp ? "Créer mon compte" : "Se connecter";
+  }
 }
 
 function uid() {
@@ -520,12 +550,14 @@ function importData(file) {
 }
 
 function wireEvents() {
+  $$(".auth-tab").forEach((tab) => tab.addEventListener("click", () => setAuthMode(tab.dataset.authMode === "signup")));
+  $("#authForm").addEventListener("submit", submitAuthentication);
   $$(".nav-item[data-page]").forEach((item) => item.addEventListener("click", () => openPage(item.dataset.page)));
   $$("[data-go]").forEach((item) => item.addEventListener("click", () => openPage(item.dataset.go)));
   $("#menuButton").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
   $("#quickAddButton").addEventListener("click", () => showContactForm());
   $("#authButton").addEventListener("click", async () => {
-    if (!currentUser) return showAuthForm(false);
+    if (!currentUser) return showLoginPage(false);
     confirmAction("Se déconnecter ?", async () => {
       const { error } = await crmSupabase.auth.signOut();
       if (error) {
@@ -536,8 +568,7 @@ function wireEvents() {
       currentUser = null;
       state = { contacts: [], activities: [], tasks: [] };
       syncAuthButton();
-      renderAll();
-      showAuthForm(false);
+      showLoginPage(false);
     });
   });
   $("#addContactButton").addEventListener("click", () => showContactForm());
@@ -563,8 +594,6 @@ function wireEvents() {
   document.addEventListener("click", (event) => {
     const target = event.target;
     if (target.matches("[data-modal-cancel]")) closeModal();
-    const authToggle = target.closest("[data-auth-toggle]");
-    if (authToggle) showAuthForm(authToggle.dataset.authToggle === "signup");
     const contactView = target.closest("[data-contact-view]");
     if (contactView) showContactDetail(getContact(contactView.dataset.contactView));
     const contactEdit = target.closest("[data-contact-edit]");
@@ -619,5 +648,5 @@ renderAll();
 initializeCloud().catch((error) => {
   showToast("Impossible de démarrer le stockage cloud", true);
   console.error(error);
-  showAuthForm(true);
+  showLoginPage(false);
 });

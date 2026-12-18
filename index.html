@@ -8,7 +8,56 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="app-shell">
+  <section class="auth-page" id="authPage">
+    <div class="auth-visual">
+      <div class="auth-brand">
+        <div class="brand-mark">TL</div>
+        <div><strong>Translink</strong><span>CRM Logistique</span></div>
+      </div>
+      <div class="auth-visual-copy">
+        <span class="eyebrow">Votre espace de prospection</span>
+        <h1>Gérez vos prospects où que vous soyez.</h1>
+        <p>Vos données restent privées et disponibles sur tous vos appareils grâce à votre compte personnel.</p>
+      </div>
+      <div class="auth-benefits">
+        <span>✓ Données privées</span>
+        <span>✓ Synchronisation cloud</span>
+        <span>✓ Accès sur tous les appareils</span>
+      </div>
+    </div>
+    <div class="auth-panel">
+      <div class="auth-card">
+        <div class="auth-mobile-brand">
+          <div class="brand-mark">TL</div>
+          <div><strong>Translink</strong><span>CRM Logistique</span></div>
+        </div>
+        <div class="auth-heading">
+          <span class="eyebrow">Bienvenue</span>
+          <h2 id="authTitle">Connexion à votre compte</h2>
+          <p id="authSubtitle">Accédez à votre CRM personnel.</p>
+        </div>
+        <div class="auth-tabs" role="tablist" aria-label="Authentification">
+          <button class="auth-tab active" id="signinTab" type="button" data-auth-mode="signin">Connexion</button>
+          <button class="auth-tab" id="signupTab" type="button" data-auth-mode="signup">Créer un compte</button>
+        </div>
+        <form id="authForm" class="auth-form">
+          <div class="form-group">
+            <label for="authEmail">Adresse e-mail</label>
+            <input id="authEmail" name="email" type="email" required autocomplete="email" placeholder="vous@exemple.com">
+          </div>
+          <div class="form-group">
+            <label for="authPassword">Mot de passe</label>
+            <input id="authPassword" name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="Au moins 6 caractères">
+          </div>
+          <p class="auth-error" id="authError" role="alert" hidden></p>
+          <button class="primary-button auth-submit" id="authSubmit" type="submit">Se connecter</button>
+        </form>
+        <p class="auth-footnote">En continuant, vous accédez à votre espace privé et sécurisé.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="app-shell" id="appShell" hidden>
     <aside class="sidebar" id="sidebar">
       <div class="brand">
         <div class="brand-mark">TL</div>
@@ -44,7 +93,7 @@
         </button>
         <div class="storage-note">
           <span class="storage-dot"></span>
-          <div><strong>Stockage local</strong><small>Données sur cet appareil</small></div>
+          <div><strong>Stockage cloud</strong><small>Données privées et synchronisées</small></div>
         </div>
       </div>
     </aside>
@@ -61,7 +110,7 @@
             <span>⌕</span>
             <input id="globalSearch" type="search" placeholder="Rechercher un prospect…">
           </label>
-          <button class="secondary-button" id="authButton">Connexion</button>
+          <button class="secondary-button" id="authButton">Déconnexion</button>
           <button class="primary-button" id="quickAddButton">＋ Nouveau prospect</button>
         </div>
       </header>
@@ -227,7 +276,7 @@
           </div>
           <article class="panel storage-info">
             <h3>À propos du stockage</h3>
-            <p>Les données sont enregistrées dans le stockage local de votre navigateur. Elles ne sont pas envoyées sur un serveur. Pensez à exporter une sauvegarde régulièrement. Les données peuvent être perdues si vous videz le stockage du navigateur ou utilisez une fenêtre privée.</p>
+            <p>Vos données sont enregistrées dans votre espace cloud privé, lié à votre compte. Elles sont disponibles après rafraîchissement et depuis un autre navigateur lorsque vous vous connectez avec le même compte.</p>
           </article>
         </section>
       </div>
