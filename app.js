@@ -1,4 +1,6 @@
 const STORAGE_KEY = "translink-crm-v1";
+const SUPABASE_URL = "https://hkshjolfuifqjyafimaz.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_DNz8EPEJp3jT7Z_EQ0rP-Q_jdjv46lI";
 
 const STATUS = ["Nouveau", "Contacté", "Qualifié", "Proposition", "Négociation", "Gagné", "Perdu"];
 const PIPELINE_STATUS = ["Qualifié", "Proposition", "Négociation", "Gagné"];
@@ -9,6 +11,8 @@ const ACTIVITY_TYPES = {
   "Note": "≡"
 };
 
+const crmSupabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let currentUser = null;
 let state = loadState();
 let activeTaskFilter = "open";
 
@@ -34,6 +38,92 @@ function saveState() {
     showToast("Impossible d’enregistrer les données", true);
     console.error(error);
   }
+  persistCloudState().catch((error) => {
+    showToast("Impossible de synchroniser les données", true);
+    console.error(error);
+  });
+}
+
+async function persistCloudState() {
+  if (!currentUser) return;
+  const { error } = await crmSupabase.from("crm_state").upsert({
+    user_id: currentUser.id,
+    state,
+    updated_at: new Date().toISOString()
+  }, { onConflict: "user_id" });
+  if (error) throw error;
+}
+
+function syncAuthButton() {
+  const button = $("#authButton");
+  if (!button) return;
+  button.textContent = currentUser ? "Déconnexion" : "Connexion";
+  button.title = currentUser?.email || "Se connecter";
+}
+
+async function loadCloudState() {
+  if (!currentUser) {
+    state = { contacts: [], activities: [], tasks: [] };
+    renderAll();
+    return;
+  }
+  const { data, error } = await crmSupabase
+    .from("crm_state")
+    .select("state")
+    .eq("user_id", currentUser.id)
+    .maybeSingle();
+  if (error) throw error;
+  state = data?.state || { contacts: [], activities: [], tasks: [] };
+  if (!data) await persistCloudState();
+  renderAll();
+}
+
+async function initializeCloud() {
+  const { data, error } = await crmSupabase.auth.getSession();
+  if (error) throw error;
+  currentUser = data.session?.user || null;
+  syncAuthButton();
+  if (currentUser) {
+    await loadCloudState();
+  } else {
+    state = { contacts: [], activities: [], tasks: [] };
+    renderAll();
+    showAuthForm(true);
+  }
+}
+
+function showAuthForm(signUp = true) {
+  openModal(signUp ? "Créer votre compte" : "Connexion", "CRM cloud", `
+    <div class="form-grid">
+      <div class="form-group full"><label for="authEmail">E-mail *</label><input id="authEmail" name="email" type="email" required autocomplete="email" placeholder="vous@exemple.com"></div>
+      <div class="form-group full"><label for="authPassword">Mot de passe *</label><input id="authPassword" name="password" type="password" required minlength="6" autocomplete="${signUp ? "new-password" : "current-password"}" placeholder="Au moins 6 caractères"></div>
+      <div class="form-actions full">
+        <button type="button" class="secondary-button" data-auth-toggle="${signUp ? "signin" : "signup"}">${signUp ? "J’ai déjà un compte" : "Créer un compte"}</button>
+        <button type="submit" class="primary-button">${signUp ? "Créer mon compte" : "Se connecter"}</button>
+      </div>
+    </div>`, async (formData) => {
+      const email = formData.get("email").trim();
+      const password = formData.get("password");
+      try {
+        const result = signUp
+          ? await crmSupabase.auth.signUp({ email, password })
+          : await crmSupabase.auth.signInWithPassword({ email, password });
+        if (result.error) throw result.error;
+        if (signUp && !result.data.session) {
+          closeModal();
+          showToast("Vérifiez votre e-mail pour confirmer votre compte");
+          return;
+        }
+        currentUser = result.data.user || result.data.session?.user || null;
+        syncAuthButton();
+        await loadCloudState();
+        closeModal();
+        showToast(signUp ? "Compte créé" : "Connexion réussie");
+      } catch (error) {
+        showToast(error.message || "Connexion impossible", true);
+        console.error(error);
+      }
+    });
 }
 
 function uid() {
@@ -434,6 +524,22 @@ function wireEvents() {
   $$("[data-go]").forEach((item) => item.addEventListener("click", () => openPage(item.dataset.go)));
   $("#menuButton").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
   $("#quickAddButton").addEventListener("click", () => showContactForm());
+  $("#authButton").addEventListener("click", async () => {
+    if (!currentUser) return showAuthForm(false);
+    confirmAction("Se déconnecter ?", async () => {
+      const { error } = await crmSupabase.auth.signOut();
+      if (error) {
+        showToast("Déconnexion impossible", true);
+        console.error(error);
+        return;
+      }
+      currentUser = null;
+      state = { contacts: [], activities: [], tasks: [] };
+      syncAuthButton();
+      renderAll();
+      showAuthForm(false);
+    });
+  });
   $("#addContactButton").addEventListener("click", () => showContactForm());
   $("#emptyAddContact").addEventListener("click", () => showContactForm());
   $("#pipelineAddButton").addEventListener("click", () => showContactForm());
@@ -457,6 +563,8 @@ function wireEvents() {
   document.addEventListener("click", (event) => {
     const target = event.target;
     if (target.matches("[data-modal-cancel]")) closeModal();
+    const authToggle = target.closest("[data-auth-toggle]");
+    if (authToggle) showAuthForm(authToggle.dataset.authToggle === "signup");
     const contactView = target.closest("[data-contact-view]");
     if (contactView) showContactDetail(getContact(contactView.dataset.contactView));
     const contactEdit = target.closest("[data-contact-edit]");
@@ -508,3 +616,8 @@ function wireEvents() {
 
 wireEvents();
 renderAll();
+initializeCloud().catch((error) => {
+  showToast("Impossible de démarrer le stockage cloud", true);
+  console.error(error);
+  showAuthForm(true);
+});
