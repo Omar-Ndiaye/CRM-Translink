@@ -245,6 +245,14 @@
   </div>
 
   <div class="toast-container" id="toastContainer"></div>
+  <script>
+    window.addEventListener("error", (event) => {
+      const debug = document.createElement("pre");
+      debug.id = "debug-error";
+      debug.textContent = event.message || event.target?.src || "Erreur inconnue";
+      document.body.appendChild(debug);
+    }, true);
+  </script>
   <script src="supabase.js?v=20261218"></script>
   <script src="app.js?v=20261218"></script>
 </body>
