@@ -648,5 +648,6 @@ renderAll();
 initializeCloud().catch((error) => {
   showToast("Impossible de démarrer le stockage cloud", true);
   console.error(error);
+  currentUser = null;
   showLoginPage(false);
 });
