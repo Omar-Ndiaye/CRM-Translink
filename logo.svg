@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Logo Translink CRM</title>
+  <desc id="desc">Monogramme TL avec un chemin de prospection relié à des points.</desc>
+  <defs>
+    <linearGradient id="background" x1="32" y1="20" x2="222" y2="236" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1d5a57"/>
+      <stop offset="1" stop-color="#0b302f"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="70" y1="64" x2="187" y2="193" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffd270"/>
+      <stop offset="1" stop-color="#e9a24d"/>
+    </linearGradient>
+  </defs>
+  <rect x="10" y="10" width="236" height="236" rx="58" fill="url(#background)"/>
+  <path d="M58 78h88" fill="none" stroke="url(#gold)" stroke-width="20" stroke-linecap="round"/>
+  <path d="M102 78v104" fill="none" stroke="url(#gold)" stroke-width="20" stroke-linecap="round"/>
+  <path d="M141 182h55" fill="none" stroke="#f8faf9" stroke-width="20" stroke-linecap="round"/>
+  <path d="M141 125v57" fill="none" stroke="#f8faf9" stroke-width="20" stroke-linecap="round"/>
+  <path d="M171 102c24-20 35-7 35 13" fill="none" stroke="#77d1c6" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="171" cy="102" r="10" fill="#77d1c6"/>
+  <circle cx="206" cy="115" r="10" fill="#77d1c6"/>
+</svg>
