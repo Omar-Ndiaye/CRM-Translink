@@ -104,14 +104,21 @@ function isPasswordRecoveryLink() {
   return hashParams.get("type") === "recovery" || queryParams.get("type") === "recovery";
 }
 
-function clearPasswordRecoveryUrl() {
+function isEmailConfirmationLink() {
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const queryParams = new URLSearchParams(window.location.search);
+  return hashParams.get("type") === "signup" || queryParams.get("type") === "signup"
+    || hashParams.get("confirmation") === "success" || queryParams.get("confirmation") === "success";
+}
+
+function clearAuthCallbackUrl() {
   const url = new URL(window.location.href);
   url.hash = "";
-  ["code", "type", "access_token", "refresh_token", "expires_in", "expires_at", "token_type"].forEach((key) => url.searchParams.delete(key));
+  ["code", "type", "confirmation", "access_token", "refresh_token", "expires_in", "expires_at", "token_type", "flowId"].forEach((key) => url.searchParams.delete(key));
   try {
     window.history.replaceState({}, document.title, `${url.pathname}${url.search}`);
   } catch (error) {
-    console.error("Impossible de nettoyer l’URL de récupération", error);
+    console.error("Impossible de nettoyer l’URL d’authentification", error);
   }
 }
 
@@ -134,6 +141,7 @@ async function loadCloudState() {
 
 async function initializeCloud() {
   const recoveryLink = isPasswordRecoveryLink();
+  const confirmationLink = isEmailConfirmationLink();
   const { data, error } = await crmSupabase.auth.getSession();
   if (error) throw error;
   currentUser = data.session?.user || currentUser;
@@ -142,6 +150,27 @@ async function initializeCloud() {
     showLoginPage(false);
     if (currentUser) showPasswordResetForm();
     else showToast("Ce lien de réinitialisation est invalide ou expiré. Demande un nouveau lien.", true);
+    authInitialized = true;
+    return;
+  }
+  if (confirmationLink) {
+    const hasConfirmationSession = Boolean(currentUser);
+    if (currentUser) {
+      try {
+        const { error: signOutError } = await crmSupabase.auth.signOut({ scope: "local" });
+        if (signOutError) console.error(signOutError);
+      } catch (signOutError) {
+        console.error(signOutError);
+      }
+    }
+    currentUser = null;
+    state = { contacts: [], activities: [], tasks: [] };
+    clearAuthCallbackUrl();
+    showLoginPage(false);
+    $("#authSubtitle").textContent = hasConfirmationSession
+      ? "Adresse e-mail confirmée. Connecte-toi avec ton mot de passe."
+      : "Connecte-toi avec ton mot de passe.";
+    showToast(hasConfirmationSession ? "Adresse e-mail confirmée. Connecte-toi." : "Connecte-toi avec ton mot de passe.");
     authInitialized = true;
     return;
   }
@@ -172,7 +201,7 @@ async function submitAuthentication(event) {
       ? await crmSupabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin }
+          options: { emailRedirectTo: `${getAuthRedirectUrl()}?confirmation=success` }
         })
       : await crmSupabase.auth.signInWithPassword({ email, password });
     if (result.error) throw result.error;
@@ -516,7 +545,7 @@ function showPasswordResetForm() {
       const { error } = await crmSupabase.auth.updateUser({ password });
       if (error) throw error;
       passwordRecovery = false;
-      clearPasswordRecoveryUrl();
+      clearAuthCallbackUrl();
       closeModal();
       try {
         await loadCloudState();
