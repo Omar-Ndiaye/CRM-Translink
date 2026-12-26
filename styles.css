@@ -53,6 +53,8 @@ button { cursor: pointer; }
 .auth-form input { height: 46px; font-size: 15px; }
 .auth-submit { width: 100%; height: 46px; margin-top: 2px; }
 .auth-submit:disabled { opacity: .65; cursor: wait; }
+.auth-forgot { align-self: flex-end; padding: 0; border: 0; background: transparent; color: var(--teal); font-size: 12px; }
+.auth-forgot:hover { text-decoration: underline; }
 .auth-error { margin: 0; padding: 11px 13px; border-radius: 9px; background: #fff0ef; color: #a43d36; font-size: 12px; line-height: 1.45; }
 .auth-footnote { margin: 19px 0 0; text-align: center; color: #8a9997; font-size: 10px; line-height: 1.5; }
 

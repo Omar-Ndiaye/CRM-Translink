@@ -16,6 +16,8 @@ let currentUser = null;
 let state = loadState();
 let activeTaskFilter = "open";
 let pendingContactImport = null;
+let passwordRecovery = false;
+let authInitialized = false;
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -89,6 +91,30 @@ function setAuthMode(signUp) {
   $("#authForm").dataset.mode = signUp ? "signup" : "signin";
 }
 
+function getAuthRedirectUrl() {
+  const url = new URL(window.location.href);
+  url.search = "";
+  url.hash = "";
+  return url.toString();
+}
+
+function isPasswordRecoveryLink() {
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const queryParams = new URLSearchParams(window.location.search);
+  return hashParams.get("type") === "recovery" || queryParams.get("type") === "recovery";
+}
+
+function clearPasswordRecoveryUrl() {
+  const url = new URL(window.location.href);
+  url.hash = "";
+  ["code", "type", "access_token", "refresh_token", "expires_in", "expires_at", "token_type"].forEach((key) => url.searchParams.delete(key));
+  try {
+    window.history.replaceState({}, document.title, `${url.pathname}${url.search}`);
+  } catch (error) {
+    console.error("Impossible de nettoyer l’URL de récupération", error);
+  }
+}
+
 async function loadCloudState() {
   if (!currentUser) {
     state = { contacts: [], activities: [], tasks: [] };
@@ -107,10 +133,18 @@ async function loadCloudState() {
 }
 
 async function initializeCloud() {
+  const recoveryLink = isPasswordRecoveryLink();
   const { data, error } = await crmSupabase.auth.getSession();
   if (error) throw error;
-  currentUser = data.session?.user || null;
+  currentUser = data.session?.user || currentUser;
   syncAuthButton();
+  if (passwordRecovery || recoveryLink) {
+    showLoginPage(false);
+    if (currentUser) showPasswordResetForm();
+    else showToast("Ce lien de réinitialisation est invalide ou expiré. Demande un nouveau lien.", true);
+    authInitialized = true;
+    return;
+  }
   if (currentUser) {
     await loadCloudState();
     showApp();
@@ -118,6 +152,7 @@ async function initializeCloud() {
     state = { contacts: [], activities: [], tasks: [] };
     showLoginPage(false);
   }
+  authInitialized = true;
 }
 
 async function submitAuthentication(event) {
@@ -399,6 +434,106 @@ function openModal(title, eyebrow, content, onSubmit) {
 function closeModal() {
   $("#modalBackdrop").hidden = true;
   $("#modalForm").onsubmit = null;
+}
+
+function showForgotPasswordForm() {
+  const email = $("#authEmail")?.value || "";
+  openModal("Mot de passe oublié", "Récupération", `
+    <div class="form-grid">
+      <div class="form-group full">
+        <label for="recoveryEmail">Adresse e-mail</label>
+        <input id="recoveryEmail" name="email" type="email" required autocomplete="email" value="${escapeHtml(email)}" placeholder="vous@exemple.com">
+      </div>
+      <p class="form-error" id="recoveryError" role="alert" hidden></p>
+      <div class="form-actions full">
+        <button type="button" class="secondary-button" data-modal-cancel>Annuler</button>
+        <button type="submit" class="primary-button">Envoyer le lien</button>
+      </div>
+    </div>`, async (formData) => {
+    const errorBox = $("#recoveryError");
+    const submit = $("#modalForm button[type='submit']");
+    const email = String(formData.get("email") || "").trim();
+    errorBox.hidden = true;
+    submit.disabled = true;
+    submit.textContent = "Envoi…";
+    try {
+      const { error } = await crmSupabase.auth.resetPasswordForEmail(email, {
+        redirectTo: getAuthRedirectUrl()
+      });
+      if (error) throw error;
+      closeModal();
+      showToast("Si un compte correspond à cette adresse, un e-mail de réinitialisation a été envoyé.");
+    } catch (error) {
+      errorBox.textContent = error.message || "Impossible d’envoyer le lien de réinitialisation.";
+      errorBox.hidden = false;
+    } finally {
+      submit.disabled = false;
+      submit.textContent = "Envoyer le lien";
+    }
+  });
+}
+
+function showPasswordResetForm() {
+  if (!currentUser) {
+    showLoginPage(false);
+    showToast("Ce lien de réinitialisation est invalide ou expiré. Demande un nouveau lien.", true);
+    return;
+  }
+  openModal("Choisir un nouveau mot de passe", "Récupération", `
+    <div class="form-grid">
+      <div class="form-group full">
+        <label for="recoveryPassword">Nouveau mot de passe</label>
+        <input id="recoveryPassword" name="password" type="password" required minlength="6" autocomplete="new-password" placeholder="Au moins 6 caractères">
+      </div>
+      <div class="form-group full">
+        <label for="recoveryPasswordConfirm">Confirmer le mot de passe</label>
+        <input id="recoveryPasswordConfirm" name="confirmPassword" type="password" required minlength="6" autocomplete="new-password" placeholder="Répète le mot de passe">
+      </div>
+      <p class="form-error" id="recoveryResetError" role="alert" hidden></p>
+      <div class="form-actions full">
+        <button type="button" class="secondary-button" data-modal-cancel>Annuler</button>
+        <button type="submit" class="primary-button">Mettre à jour</button>
+      </div>
+    </div>`, async (formData) => {
+    const errorBox = $("#recoveryResetError");
+    const submit = $("#modalForm button[type='submit']");
+    const password = String(formData.get("password") || "");
+    const confirmation = String(formData.get("confirmPassword") || "");
+    errorBox.hidden = true;
+    if (password.length < 6) {
+      errorBox.textContent = "Le mot de passe doit contenir au moins 6 caractères.";
+      errorBox.hidden = false;
+      return;
+    }
+    if (password !== confirmation) {
+      errorBox.textContent = "Les deux mots de passe ne correspondent pas.";
+      errorBox.hidden = false;
+      return;
+    }
+    submit.disabled = true;
+    submit.textContent = "Mise à jour…";
+    try {
+      const { error } = await crmSupabase.auth.updateUser({ password });
+      if (error) throw error;
+      passwordRecovery = false;
+      clearPasswordRecoveryUrl();
+      closeModal();
+      try {
+        await loadCloudState();
+        showApp();
+      } catch (loadError) {
+        showLoginPage(false);
+        console.error(loadError);
+      }
+      showToast("Mot de passe mis à jour");
+    } catch (error) {
+      errorBox.textContent = error.message || "Impossible de mettre à jour le mot de passe. Demande un nouveau lien.";
+      errorBox.hidden = false;
+    } finally {
+      submit.disabled = false;
+      submit.textContent = "Mettre à jour";
+    }
+  });
 }
 
 function contactOptions(selected = "") {
@@ -724,6 +859,7 @@ function submitContactImport(event) {
 function wireEvents() {
   $$(".auth-tab").forEach((tab) => tab.addEventListener("click", () => setAuthMode(tab.dataset.authMode === "signup")));
   $("#authForm").addEventListener("submit", submitAuthentication);
+  $("#forgotPasswordButton").addEventListener("click", showForgotPasswordForm);
   $$(".nav-item[data-page]").forEach((item) => item.addEventListener("click", () => openPage(item.dataset.page)));
   $$("[data-go]").forEach((item) => item.addEventListener("click", () => openPage(item.dataset.go)));
   $("#menuButton").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
@@ -816,6 +952,17 @@ function wireEvents() {
     saveState(); renderAll(); showToast("Toutes les données ont été supprimées");
   }));
 }
+
+crmSupabase.auth.onAuthStateChange((event, session) => {
+  if (event !== "PASSWORD_RECOVERY") return;
+  passwordRecovery = true;
+  currentUser = session?.user || currentUser;
+  syncAuthButton();
+  if (authInitialized) {
+    showLoginPage(false);
+    showPasswordResetForm();
+  }
+});
 
 wireEvents();
 renderAll();
