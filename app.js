@@ -15,6 +15,7 @@ const crmSupabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHA
 let currentUser = null;
 let state = loadState();
 let activeTaskFilter = "open";
+let pendingContactImport = null;
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -133,7 +134,11 @@ async function submitAuthentication(event) {
   submit.textContent = signUp ? "Création…" : "Connexion…";
   try {
     const result = signUp
-      ? await crmSupabase.auth.signUp({ email, password })
+      ? await crmSupabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: window.location.origin }
+        })
       : await crmSupabase.auth.signInWithPassword({ email, password });
     if (result.error) throw result.error;
     if (signUp && !result.data.session) {
@@ -549,6 +554,173 @@ function importData(file) {
   reader.readAsText(file);
 }
 
+function clearImportError() {
+  const errorBox = $("#importError");
+  if (errorBox) {
+    errorBox.hidden = true;
+    errorBox.textContent = "";
+  }
+}
+
+function showImportError(message) {
+  const errorBox = $("#importError");
+  if (errorBox) {
+    errorBox.textContent = message;
+    errorBox.hidden = false;
+  } else {
+    showToast(message, true);
+  }
+}
+
+function setImportBusy(busy) {
+  const confirmButton = $("#confirmImportButton");
+  const googleButton = $("#loadGoogleSheetButton");
+  if (confirmButton) confirmButton.disabled = busy || !pendingContactImport;
+  if (googleButton) googleButton.disabled = busy;
+}
+
+function renderImportPreview() {
+  if (!pendingContactImport) return;
+  const mapping = window.CRMImport.detectMapping(pendingContactImport.headers);
+  const mappingFields = window.CRMImport.fields.map((field) => `
+    <div class="form-group">
+      <label for="importMap${field.key}">${field.label}${field.required ? " *" : ""}</label>
+      <select id="importMap${field.key}" name="map_${field.key}">
+        <option value="">Ne pas importer</option>
+        ${pendingContactImport.headers.map((header, index) => `<option value="${index}" ${mapping[field.key] === index ? "selected" : ""}>${escapeHtml(header)}</option>`).join("")}
+      </select>
+    </div>`).join("");
+  const previewHeaders = pendingContactImport.headers.slice(0, 6).map((header, index) => ({ header, index }));
+  const previewRows = pendingContactImport.rows.slice(0, 5);
+  $("#importPreview").innerHTML = `
+    <div class="import-preview-heading"><strong>Aperçu de l’import</strong><span>${pendingContactImport.rows.length} ligne(s) détectée(s)</span></div>
+    <p class="import-help">${escapeHtml(pendingContactImport.label)} · Vérifiez la correspondance des colonnes ci-dessous.</p>
+    <div class="import-mapping">${mappingFields}</div>
+    <div class="table-scroll import-table-scroll">
+      <table>
+        <thead><tr>${previewHeaders.map(({ header }) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead>
+        <tbody>${previewRows.map((row) => `<tr>${previewHeaders.map(({ index }) => `<td>${escapeHtml(row[index] || "")}</td>`).join("")}</tr>`).join("")}</tbody>
+      </table>
+    </div>`;
+  $("#importPreview").hidden = false;
+  $("#confirmImportButton").disabled = false;
+}
+
+async function loadContactImportFile(file) {
+  clearImportError();
+  pendingContactImport = null;
+  $("#importPreview").hidden = true;
+  setImportBusy(true);
+  try {
+    const table = await window.CRMImport.parseImportFile(file);
+    pendingContactImport = { ...table, label: file.name };
+    renderImportPreview();
+  } catch (error) {
+    showImportError(error.message || "Impossible de lire ce fichier.");
+    console.error(error);
+  } finally {
+    setImportBusy(false);
+  }
+}
+
+async function loadGoogleSheet() {
+  const input = $("#googleSheetUrl");
+  const url = input?.value.trim();
+  if (!url) return showImportError("Collez le lien d’une feuille Google Sheets publique.");
+  clearImportError();
+  pendingContactImport = null;
+  $("#importPreview").hidden = true;
+  setImportBusy(true);
+  try {
+    const table = await window.CRMImport.fetchGoogleSheet(url);
+    pendingContactImport = { ...table, label: "Google Sheets" };
+    renderImportPreview();
+  } catch (error) {
+    showImportError(error.message || "Impossible de charger cette feuille Google Sheets.");
+    console.error(error);
+  } finally {
+    setImportBusy(false);
+  }
+}
+
+function showContactImport() {
+  pendingContactImport = null;
+  openModal("Importer des prospects", "Base de données", `
+    <div class="import-layout">
+      <div class="form-group full">
+        <label for="contactImportFileInput">Fichier Excel, LibreOffice, CSV ou JSON</label>
+        <input class="import-file-input" id="contactImportFileInput" type="file" accept=".xlsx,.xls,.ods,.csv,.tsv,.json">
+        <small class="import-help">XLSX, XLS, ODS, CSV, TSV ou JSON · 10 Mo maximum · 5 000 prospects par import. La première ligne doit contenir les en-têtes.</small>
+      </div>
+      <div class="import-divider"><span>ou importer depuis Google Sheets</span></div>
+      <div class="form-group full">
+        <label for="googleSheetUrl">Lien de la feuille publique</label>
+        <div class="import-url-row">
+          <input id="googleSheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/...">
+          <button type="button" class="secondary-button" id="loadGoogleSheetButton">Charger</button>
+        </div>
+        <small class="import-help">Dans Google Sheets : Partager → Général → Toute personne avec le lien → Lecteur. Sinon, téléchargez la feuille en CSV.</small>
+      </div>
+      <div class="form-group full">
+        <label for="importDuplicateMode">En cas de doublon</label>
+        <select id="importDuplicateMode" name="duplicateMode">
+          <option value="skip">Ignorer le doublon</option>
+          <option value="add">Ajouter quand même</option>
+        </select>
+      </div>
+      <div id="importPreview" class="import-preview" hidden></div>
+      <p class="form-error" id="importError" role="alert" hidden></p>
+      <div class="form-actions full">
+        <button type="button" class="secondary-button" data-modal-cancel>Annuler</button>
+        <button type="submit" class="primary-button" id="confirmImportButton" disabled>Importer les prospects</button>
+      </div>
+    </div>`, () => {});
+  $("#modalForm").onsubmit = submitContactImport;
+  $("#contactImportFileInput").addEventListener("change", (event) => {
+    const file = event.target.files[0];
+    if (file) loadContactImportFile(file);
+  });
+  $("#loadGoogleSheetButton").addEventListener("click", loadGoogleSheet);
+  $("#googleSheetUrl").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      loadGoogleSheet();
+    }
+  });
+}
+
+function submitContactImport(event) {
+  event.preventDefault();
+  clearImportError();
+  if (!pendingContactImport) return showImportError("Chargez d’abord un fichier ou une feuille Google Sheets.");
+  const formData = new FormData(event.currentTarget);
+  const mapping = {};
+  window.CRMImport.fields.forEach((field) => {
+    const value = formData.get(`map_${field.key}`);
+    if (value !== "" && value !== null) mapping[field.key] = Number(value);
+  });
+  try {
+    const result = window.CRMImport.rowsToContacts(pendingContactImport, mapping, state.contacts, {
+      duplicateMode: formData.get("duplicateMode") || "skip"
+    });
+    if (!result.contacts.length) {
+      if (result.duplicates) showImportError("Aucun nouveau prospect à importer : les lignes sont des doublons. Choisissez Ajouter quand même pour les inclure.");
+      else showImportError("Aucune ligne valide. Vérifiez que le nom complet est renseigné et que les e-mails sont valides.");
+      return;
+    }
+    const records = result.contacts.map((contact) => ({ id: uid(), ...contact }));
+    state.contacts.push(...records);
+    pendingContactImport = null;
+    saveState();
+    renderAll();
+    closeModal();
+    const skipped = result.duplicates + result.invalid;
+    showToast(`${records.length} prospect(s) importé(s)${skipped ? ` · ${result.duplicates} doublon(s) et ${result.invalid} ligne(s) ignorée(s)` : ""}`);
+  } catch (error) {
+    showImportError(error.message || "Impossible d’importer ces prospects.");
+  }
+}
+
 function wireEvents() {
   $$(".auth-tab").forEach((tab) => tab.addEventListener("click", () => setAuthMode(tab.dataset.authMode === "signup")));
   $("#authForm").addEventListener("submit", submitAuthentication);
@@ -572,6 +744,8 @@ function wireEvents() {
     });
   });
   $("#addContactButton").addEventListener("click", () => showContactForm());
+  $("#importContactsButton").addEventListener("click", showContactImport);
+  $("#settingsImportButton").addEventListener("click", showContactImport);
   $("#emptyAddContact").addEventListener("click", () => showContactForm());
   $("#pipelineAddButton").addEventListener("click", () => showContactForm());
   $("#addActivityButton").addEventListener("click", () => showActivityForm());

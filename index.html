@@ -5,15 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#103c3b">
   <title>Translink CRM — Prospection</title>
-  <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=logo-final">
+  <link rel="icon" href="logo.png" type="image/png">
+  <link rel="stylesheet" href="styles.css?v=logo-translink">
 </head>
 <body>
   <section class="auth-page" id="authPage">
     <div class="auth-visual">
       <div class="auth-brand">
-        <img class="brand-logo" src="logo.svg" alt="Translink CRM">
-        <div><strong>Translink</strong><span>CRM Logistique</span></div>
+        <img class="brand-logo" src="logo.png" alt="TRANSLink Logistique">
       </div>
       <div class="auth-visual-copy">
         <span class="eyebrow">Votre espace de prospection</span>
@@ -29,8 +28,7 @@
     <div class="auth-panel">
       <div class="auth-card">
         <div class="auth-mobile-brand">
-          <img class="brand-logo" src="logo.svg" alt="Translink CRM">
-          <div><strong>Translink</strong><span>CRM Logistique</span></div>
+          <img class="brand-logo" src="logo.png" alt="TRANSLink Logistique">
         </div>
         <div class="auth-heading">
           <span class="eyebrow">Bienvenue</span>
@@ -61,11 +59,7 @@
   <div class="app-shell" id="appShell" hidden>
     <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <img class="brand-logo" src="logo.svg" alt="Translink CRM">
-        <div>
-          <strong>Translink</strong>
-          <span>CRM Logistique</span>
-        </div>
+        <img class="brand-logo" src="logo.png" alt="TRANSLink Logistique">
       </div>
 
       <nav class="nav" aria-label="Navigation principale">
@@ -179,7 +173,10 @@
               <h2>Prospects</h2>
               <p>Votre portefeuille de clients potentiels</p>
             </div>
-            <button class="primary-button" id="addContactButton">＋ Nouveau prospect</button>
+            <div class="toolbar-actions">
+              <button class="secondary-button" id="importContactsButton">Importer des prospects</button>
+              <button class="primary-button" id="addContactButton">＋ Nouveau prospect</button>
+            </div>
           </div>
           <div class="filter-bar">
             <label class="search-box wide"><span>⌕</span><input id="contactSearch" type="search" placeholder="Nom, société, téléphone…"></label>
@@ -264,6 +261,11 @@
               <button class="secondary-button" id="exportButton">↓ Exporter mes données</button>
             </article>
             <article class="panel settings-card">
+              <h3>Import de prospects</h3>
+              <p>Importez des contacts depuis Excel, LibreOffice, CSV, JSON ou une feuille Google Sheets publique.</p>
+              <button class="secondary-button" id="settingsImportButton">Importer des prospects</button>
+            </article>
+            <article class="panel settings-card">
               <h3>Restauration</h3>
               <p>Importez une sauvegarde JSON précédemment exportée. Cela remplace les données actuelles.</p>
               <input type="file" id="importFile" accept=".json,application/json" hidden>
@@ -296,6 +298,8 @@
 
   <div class="toast-container" id="toastContainer"></div>
   <script src="supabase.js?v=20261218"></script>
-  <script src="app.js?v=login-final"></script>
+  <script src="xlsx.full.min.js?v=import-contacts"></script>
+  <script src="importer.js?v=import-contacts"></script>
+  <script src="app.js?v=import-contacts"></script>
 </body>
 </html>
